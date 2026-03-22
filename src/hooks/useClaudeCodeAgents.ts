@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { ClaudeCodeAgent } from '../types/agent';
-import { ClaudeCodeWatcher, ClaudeSession, mapClaudeSessionToAgent } from '../parsers/claudeCodeParser';
+import type { ClaudeCodeAgent } from '../types/agent';
+import type { ClaudeSession } from '../parsers/claudeCodeParser';
+import { ClaudeCodeWatcher, mapClaudeSessionToAgent } from '../parsers/claudeCodeParser';
 
 /**
  * Hook to monitor Claude Code CLI sessions via JSONL file watching

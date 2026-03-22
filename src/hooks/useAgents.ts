@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Agent } from '../types/agent';
+import type { Agent } from '../types/agent';
 import { useOpenClawAgents } from './useOpenClawAgents';
 import { useClaudeCodeAgents } from './useClaudeCodeAgents';
 

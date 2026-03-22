@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { OpenClawAgent, AgentStatus, AgentActivity } from '../types/agent';
+import type { OpenClawAgent, AgentStatus, AgentActivity } from '../types/agent';
 
 interface SubAgentListItem {
   sessionKey: string;
@@ -19,7 +19,7 @@ export function useOpenClawAgents() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let intervalId: NodeJS.Timeout;
+    let intervalId: number;
 
     const fetchAgents = async () => {
       try {

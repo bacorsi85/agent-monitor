@@ -1,9 +1,15 @@
-import { ClaudeCodeAgent, AgentStatus, AgentActivity, AgentLog } from '../types/agent';
-import * as fs from 'fs';
-import * as path from 'path';
-import { homedir } from 'os';
+import type { ClaudeCodeAgent, AgentStatus, AgentActivity } from '../types/agent';
 
-const CLAUDE_PROJECTS_DIR = path.join(homedir(), '.claude', 'projects');
+// NOTE: This parser requires Node.js fs/path/os modules.
+// It CANNOT run in the browser directly.
+// 
+// To use Claude Code integration:
+// - Option A: Create a backend service (Express + WebSocket) - see NEXT_STEPS.md
+// - Option B: Use Electron wrapper
+// - Option C: Build as VS Code extension
+//
+// This is a stub implementation for type checking.
+// The real implementation should run on the backend.
 
 interface JSONLEntry {
   timestamp: string;
@@ -23,139 +29,26 @@ export interface ClaudeSession {
 }
 
 /**
- * Watches Claude Code project directory for active sessions
+ * STUB: Claude Code watcher (backend only)
+ * 
+ * This class should be instantiated on a Node.js backend service.
+ * It watches ~/.claude/projects/*.jsonl files and emits updates via WebSocket.
  */
 export class ClaudeCodeWatcher {
-  private sessions = new Map<string, ClaudeSession>();
-  private watchers = new Map<string, fs.FSWatcher>();
   private listeners: ((sessions: ClaudeSession[]) => void)[] = [];
 
   constructor() {
-    this.initialize();
-  }
-
-  private initialize() {
-    if (!fs.existsSync(CLAUDE_PROJECTS_DIR)) {
-      console.warn(`Claude Code projects directory not found: ${CLAUDE_PROJECTS_DIR}`);
-      return;
-    }
-
-    // Watch for new projects
-    this.watchProjectsDirectory();
-    
-    // Scan existing projects
-    this.scanExistingProjects();
-  }
-
-  private watchProjectsDirectory() {
-    try {
-      fs.watch(CLAUDE_PROJECTS_DIR, { recursive: false }, (eventType, filename) => {
-        if (eventType === 'rename' && filename) {
-          const projectPath = path.join(CLAUDE_PROJECTS_DIR, filename);
-          if (fs.existsSync(projectPath) && fs.statSync(projectPath).isDirectory()) {
-            this.scanProject(projectPath);
-          }
-        }
-      });
-    } catch (error) {
-      console.error('Error watching projects directory:', error);
-    }
-  }
-
-  private scanExistingProjects() {
-    try {
-      const projects = fs.readdirSync(CLAUDE_PROJECTS_DIR);
-      
-      for (const projectHash of projects) {
-        const projectPath = path.join(CLAUDE_PROJECTS_DIR, projectHash);
-        if (fs.statSync(projectPath).isDirectory()) {
-          this.scanProject(projectPath);
-        }
-      }
-    } catch (error) {
-      console.error('Error scanning existing projects:', error);
-    }
-  }
-
-  private scanProject(projectPath: string) {
-    try {
-      const files = fs.readdirSync(projectPath);
-      
-      for (const file of files) {
-        if (file.endsWith('.jsonl')) {
-          const sessionId = path.basename(file, '.jsonl');
-          this.watchSession(projectPath, sessionId);
-        }
-      }
-    } catch (error) {
-      console.error(`Error scanning project ${projectPath}:`, error);
-    }
-  }
-
-  private watchSession(projectPath: string, sessionId: string) {
-    const filePath = path.join(projectPath, `${sessionId}.jsonl`);
-    
-    if (this.watchers.has(sessionId)) {
-      return; // Already watching
-    }
-
-    try {
-      // Initial read
-      this.readSessionFile(projectPath, sessionId);
-
-      // Watch for changes
-      const watcher = fs.watch(filePath, () => {
-        this.readSessionFile(projectPath, sessionId);
-      });
-
-      this.watchers.set(sessionId, watcher);
-    } catch (error) {
-      console.error(`Error watching session ${sessionId}:`, error);
-    }
-  }
-
-  private readSessionFile(projectPath: string, sessionId: string) {
-    const filePath = path.join(projectPath, `${sessionId}.jsonl`);
-    
-    try {
-      const content = fs.readFileSync(filePath, 'utf-8');
-      const lines = content.trim().split('\n').filter(line => line.trim());
-      
-      const logs: JSONLEntry[] = lines.map(line => {
-        try {
-          return JSON.parse(line);
-        } catch {
-          return null;
-        }
-      }).filter((entry): entry is JSONLEntry => entry !== null);
-
-      const session: ClaudeSession = {
-        sessionId,
-        projectPath,
-        projectName: path.basename(projectPath),
-        logs,
-        lastActivity: logs.length > 0 
-          ? new Date(logs[logs.length - 1].timestamp)
-          : new Date(),
-      };
-
-      this.sessions.set(sessionId, session);
-      this.notifyListeners();
-    } catch (error) {
-      console.error(`Error reading session file ${filePath}:`, error);
-    }
-  }
-
-  private notifyListeners() {
-    const sessions = Array.from(this.sessions.values());
-    this.listeners.forEach(listener => listener(sessions));
+    console.warn(
+      'ClaudeCodeWatcher: This is a stub. File watching requires a Node.js backend. ' +
+      'See NEXT_STEPS.md for implementation guide.'
+    );
   }
 
   public subscribe(listener: (sessions: ClaudeSession[]) => void) {
     this.listeners.push(listener);
     
-    // Immediately notify with current state
-    listener(Array.from(this.sessions.values()));
+    // Immediately notify with empty state
+    listener([]);
     
     return () => {
       this.listeners = this.listeners.filter(l => l !== listener);
@@ -163,9 +56,7 @@ export class ClaudeCodeWatcher {
   }
 
   public destroy() {
-    this.watchers.forEach(watcher => watcher.close());
-    this.watchers.clear();
-    this.sessions.clear();
+    this.listeners = [];
   }
 }
 
@@ -173,8 +64,6 @@ export class ClaudeCodeWatcher {
  * Maps Claude Code session to Agent interface
  */
 export function mapClaudeSessionToAgent(session: ClaudeSession): ClaudeCodeAgent {
-  const lastLog = session.logs[session.logs.length - 1];
-  
   return {
     id: session.sessionId,
     source: 'claude-code',
@@ -193,7 +82,6 @@ export function mapClaudeSessionToAgent(session: ClaudeSession): ClaudeCodeAgent
 }
 
 function inferTaskFromLogs(logs: JSONLEntry[]): string {
-  // Look for tool_use entries to infer what the agent is working on
   const recentToolUses = logs
     .filter(log => log.type === 'tool_use')
     .slice(-5);
@@ -271,3 +159,6 @@ function inferActivityFromLogs(logs: JSONLEntry[]): AgentActivity {
   
   return 'idle';
 }
+
+// NOTE: The full implementation with fs.watch is in the git history.
+// To restore it for backend use, check commit 78b0d5f

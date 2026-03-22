@@ -1,4 +1,4 @@
-import { Agent, AgentStatus, AgentActivity } from '../types/agent';
+import type { Agent, AgentStatus, AgentActivity } from '../types/agent';
 import { formatDistanceToNow } from 'date-fns';
 
 interface AgentCardProps {

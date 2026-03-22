@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useAgents, AgentFilter } from '../hooks/useAgents';
+import { useAgents } from '../hooks/useAgents';
+import type { AgentFilter } from '../hooks/useAgents';
 import { AgentCard } from './AgentCard';
-import { Agent } from '../types/agent';
 
 export function Dashboard() {
   const [filter, setFilter] = useState<AgentFilter>('all');

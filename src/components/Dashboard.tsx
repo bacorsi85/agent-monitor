@@ -5,7 +5,7 @@ import { AgentCard } from './AgentCard';
 
 export function Dashboard() {
   const [filter, setFilter] = useState<AgentFilter>('all');
-  const { agents, stats, isLoading, error } = useAgents(filter);
+  const { agents, stats, isLoading, error, isConnected, connectionMode, lastUpdate } = useAgents(filter);
 
   if (isLoading) {
     return (
@@ -33,9 +33,16 @@ export function Dashboard() {
     }}>
       {/* Header */}
       <header style={{ marginBottom: '24px' }}>
-        <h1 style={{ margin: 0, marginBottom: '8px', fontSize: '32px' }}>
-          🔥 Agent Monitor
-        </h1>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+          <h1 style={{ margin: 0, fontSize: '32px' }}>
+            🔥 Agent Monitor
+          </h1>
+          <ConnectionStatus 
+            isConnected={isConnected} 
+            mode={connectionMode} 
+            lastUpdate={lastUpdate}
+          />
+        </div>
         <p style={{ margin: 0, color: '#888' }}>
           Unified dashboard for OpenClaw & Claude Code agents
         </p>
@@ -146,6 +153,43 @@ function FilterButton({
       <span style={{ fontSize: '16px' }}>{icon}</span>
       <span>{label}</span>
     </button>
+  );
+}
+
+function ConnectionStatus({ 
+  isConnected, 
+  mode, 
+  lastUpdate 
+}: { 
+  isConnected?: boolean; 
+  mode?: string;
+  lastUpdate?: number | null;
+}) {
+  const color = isConnected ? '#4CAF50' : '#FFC107';
+  const icon = mode === 'websocket' ? '⚡' : '📡';
+  const statusText = mode === 'websocket' ? 'WebSocket' : 'REST API';
+  
+  return (
+    <div style={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: '12px',
+      padding: '8px 12px',
+      backgroundColor: '#1a1a1a',
+      borderRadius: '8px',
+      border: `2px solid ${color}`,
+      fontSize: '12px',
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <span style={{ fontSize: '16px' }}>{icon}</span>
+        <span style={{ color, fontWeight: 'bold' }}>{statusText}</span>
+      </div>
+      {lastUpdate && (
+        <div style={{ color: '#888' }}>
+          {new Date(lastUpdate).toLocaleTimeString()}
+        </div>
+      )}
+    </div>
   );
 }
 

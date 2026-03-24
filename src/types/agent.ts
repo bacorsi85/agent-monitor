@@ -2,20 +2,39 @@
 
 export type AgentSource = 'openclaw' | 'claude-code';
 
-export type AgentStatus = 
+export type AgentStatus =
   | 'running'
   | 'waiting'
   | 'completed'
   | 'failed'
   | 'idle';
 
-export type AgentActivity = 
+export type AgentActivity =
   | 'coding'
   | 'reading'
   | 'executing'
   | 'thinking'
   | 'waiting_input'
   | 'idle';
+
+export interface CronJobInfo {
+  id: string;
+  name: string;
+  enabled: boolean;
+  schedule: string;
+  scheduleHuman: string;
+  lastStatus: string | null;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+  consecutiveErrors: number;
+  description: string;
+}
+
+export interface SessionRoleInfo {
+  role: string;
+  icon: string;
+  description: string;
+}
 
 export interface BaseAgent {
   id: string;
@@ -26,6 +45,8 @@ export interface BaseAgent {
   startedAt: Date;
   lastActivity: Date;
   project?: string;
+  cronJob?: CronJobInfo;
+  sessionRole?: SessionRoleInfo;
 }
 
 export interface OpenClawAgent extends BaseAgent {

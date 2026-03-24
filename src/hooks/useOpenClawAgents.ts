@@ -1,106 +1,88 @@
-import { useState, useEffect } from 'react';
-import type { OpenClawAgent, AgentStatus, AgentActivity } from '../types/agent';
+import { useState, useEffect, useCallback } from 'react';
+import type { OpenClawAgent, AgentStatus, AgentActivity, CronJobInfo, SessionRoleInfo } from '../types/agent';
 
 interface SubAgentListItem {
   sessionKey: string;
   label?: string;
   task: string;
   status: string;
+  activity: string;
+  model?: string;
   spawnedAt: string;
   lastMessageAt?: string;
+  lastModified?: string;
+  cronJob?: CronJobInfo;
+  sessionRole?: SessionRoleInfo;
 }
 
-/**
- * Hook to monitor OpenClaw sub-agents via `subagents list` command
- */
 export function useOpenClawAgents() {
   const [agents, setAgents] = useState<OpenClawAgent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let intervalId: number;
+  const fetchAgents = useCallback(async () => {
+    try {
+      const response = await fetch('/api/openclaw/subagents');
 
-    const fetchAgents = async () => {
-      try {
-        // In production, this would call OpenClaw Gateway API
-        // For now, we'll simulate with a command execution
-        const response = await fetch('/api/openclaw/subagents');
-        
-        if (!response.ok) {
-          throw new Error('Failed to fetch OpenClaw agents');
-        }
-
-        const data: SubAgentListItem[] = await response.json();
-        
-        const mappedAgents: OpenClawAgent[] = data.map(item => ({
-          id: item.sessionKey,
-          source: 'openclaw' as const,
-          sessionKey: item.sessionKey,
-          label: item.label,
-          task: item.task,
-          status: mapOpenClawStatus(item.status),
-          activity: mapOpenClawActivity(item.status),
-          startedAt: new Date(item.spawnedAt),
-          lastActivity: item.lastMessageAt 
-            ? new Date(item.lastMessageAt) 
-            : new Date(item.spawnedAt),
-        }));
-
-        setAgents(mappedAgents);
-        setError(null);
-      } catch (err) {
-        console.error('Error fetching OpenClaw agents:', err);
-        setError(err instanceof Error ? err.message : 'Unknown error');
-        // Keep existing agents on error
-      } finally {
-        setIsLoading(false);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-    };
 
-    // Initial fetch
-    fetchAgents();
+      const data: SubAgentListItem[] = await response.json();
 
-    // Poll every 5 seconds
-    intervalId = setInterval(fetchAgents, 5000);
+      const mappedAgents: OpenClawAgent[] = data.map(item => ({
+        id: item.sessionKey,
+        source: 'openclaw' as const,
+        sessionKey: item.sessionKey,
+        label: item.label,
+        task: item.task,
+        status: mapStatus(item.status),
+        activity: mapActivity(item.activity),
+        model: item.model || undefined,
+        startedAt: new Date(item.spawnedAt),
+        lastActivity: item.lastMessageAt
+          ? new Date(item.lastMessageAt)
+          : new Date(item.spawnedAt),
+        cronJob: item.cronJob,
+        sessionRole: item.sessionRole,
+      }));
 
-    return () => {
-      if (intervalId) clearInterval(intervalId);
-    };
+      setAgents(mappedAgents);
+      setError(null);
+    } catch (err) {
+      console.error('Error fetching OpenClaw agents:', err);
+      setError(err instanceof Error ? err.message : 'Unknown error');
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
-  return { agents, isLoading, error };
+  useEffect(() => {
+    fetchAgents();
+    const intervalId = setInterval(fetchAgents, 5000);
+    return () => clearInterval(intervalId);
+  }, [fetchAgents]);
+
+  return { agents, isLoading, error, refresh: fetchAgents };
 }
 
-function mapOpenClawStatus(status: string): AgentStatus {
-  switch (status.toLowerCase()) {
-    case 'running':
-    case 'active':
-      return 'running';
-    case 'waiting':
-    case 'paused':
-      return 'waiting';
-    case 'completed':
-    case 'done':
-      return 'completed';
-    case 'failed':
-    case 'error':
-      return 'failed';
-    default:
-      return 'idle';
+function mapStatus(status: string): AgentStatus {
+  switch (status) {
+    case 'running': return 'running';
+    case 'waiting': return 'waiting';
+    case 'completed': return 'completed';
+    case 'failed': return 'failed';
+    default: return 'idle';
   }
 }
 
-function mapOpenClawActivity(status: string): AgentActivity {
-  switch (status.toLowerCase()) {
-    case 'running':
-      return 'thinking';
-    case 'waiting':
-      return 'waiting_input';
-    case 'completed':
-    case 'failed':
-      return 'idle';
-    default:
-      return 'idle';
+function mapActivity(activity: string): AgentActivity {
+  switch (activity) {
+    case 'coding': return 'coding';
+    case 'reading': return 'reading';
+    case 'executing': return 'executing';
+    case 'thinking': return 'thinking';
+    case 'waiting_input': return 'waiting_input';
+    default: return 'idle';
   }
 }

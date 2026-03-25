@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { Dashboard } from './components/Dashboard';
 import TableOrderProject from './pages/TableOrderProject';
+import SquadStructure from './pages/SquadStructure';
 import './App.css';
 
 function AppLayout() {
@@ -24,6 +25,12 @@ function AppLayout() {
             >
               TableOrder Project
             </Link>
+            <Link
+              to="/squad-structure"
+              className={location.pathname === '/squad-structure' ? 'nav-link active' : 'nav-link'}
+            >
+              Squad Structure
+            </Link>
           </div>
         </div>
       </nav>
@@ -31,6 +38,7 @@ function AppLayout() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/projects/tableorder" element={<TableOrderProject />} />
+          <Route path="/squad-structure" element={<SquadStructure />} />
         </Routes>
       </main>
     </div>

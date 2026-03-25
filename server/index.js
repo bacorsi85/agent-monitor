@@ -235,12 +235,29 @@ app.get("/api/openclaw/subagents", async (_req, res) => {
     const now = Date.now();
     const sessions = [];
 
+    // Only show enabled cron jobs + active sessions (< 1 hour old)
     for (const file of jsonlFiles) {
       const filePath = join(SESSIONS_DIR, file);
       const fileStat = await stat(filePath);
-      if (now - fileStat.mtime.getTime() > 24 * 60 * 60 * 1000) continue;
+      const ageMs = now - fileStat.mtime.getTime();
+      
+      // Skip old sessions unless they're from enabled cron jobs
+      if (ageMs > 60 * 60 * 1000) {
+        const sessionId = file.replace(".jsonl", "");
+        const matchedJob = jobs.find(j => sessionId.includes("cron:" + j.id));
+        if (!matchedJob || !matchedJob.enabled) continue;
+      }
+      
       const session = await parseSession(filePath, file.replace(".jsonl", ""), jobs);
-      if (session) sessions.push(session);
+      if (!session) continue;
+      
+      // Filter out: only show cron jobs OR very recent active sessions
+      const isCronJob = !!session.cronJob;
+      const isVeryRecent = ageMs < 10 * 60 * 1000 && session.status !== "completed";
+      
+      if (isCronJob || isVeryRecent) {
+        sessions.push(session);
+      }
     }
 
     sessions.sort((a, b) => new Date(b.lastModified).getTime() - new Date(a.lastModified).getTime());
@@ -298,6 +315,75 @@ app.get("/api/tableorder/agents", async (_req, res) => {
   }
 });
 
+// Squad status endpoint (Feature Squad + Bug Squad)
+app.get("/api/tableorder/squad-status", async (_req, res) => {
+  try {
+    const jobs = await loadCronJobs();
+    const files = await readdir(SESSIONS_DIR);
+    const jsonlFiles = files.filter(f => f.endsWith(".jsonl") && !f.includes(".deleted."));
+    const now = Date.now();
+    
+    // Find active sessions for TableOrder agents
+    const activeSessions = [];
+    for (const file of jsonlFiles) {
+      const filePath = join(SESSIONS_DIR, file);
+      const fileStat = await stat(filePath);
+      const ageMs = now - fileStat.mtime.getTime();
+      
+      // Only recent sessions (<10 min)
+      if (ageMs > 10 * 60 * 1000) continue;
+      
+      const session = await parseSession(filePath, file.replace(".jsonl", ""), jobs);
+      if (!session || !session.cronJob || !session.cronJob.name.startsWith("TableOrder -")) continue;
+      
+      activeSessions.push(session);
+    }
+    
+    // Map cron jobs to squads
+    const featureSquad = {
+      name: "Feature Squad",
+      type: "feature",
+      schedule: "Every 1-2 hours",
+      sla: "< 4 hours (READY → DONE)",
+      agents: [
+        mapAgentStatus(jobs, activeSessions, "feature-tech-1", "Feature Tech #1"),
+        mapAgentStatus(jobs, activeSessions, "feature-tech-2", "Feature Tech #2"),
+        mapAgentStatus(jobs, activeSessions, "feature-qa-1", "Feature QA #1"),
+        mapAgentStatus(jobs, activeSessions, "feature-qa-2", "Feature QA #2"),
+      ],
+    };
+    
+    const bugSquad = {
+      name: "Bug Squad",
+      type: "bug",
+      schedule: "Every 30 minutes",
+      sla: "< 2 hours (READY → DONE)",
+      agents: [
+        mapAgentStatus(jobs, activeSessions, "bug-fix-1", "Bug Fix #1"),
+        mapAgentStatus(jobs, activeSessions, "bug-fix-2", "Bug Fix #2"),
+        mapAgentStatus(jobs, activeSessions, "bug-qa-1", "Bug QA #1"),
+        mapAgentStatus(jobs, activeSessions, "bug-qa-2", "Bug QA #2"),
+      ],
+    };
+    
+    res.json({ squads: [featureSquad, bugSquad], timestamp: Date.now() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+function mapAgentStatus(jobs, activeSessions, agentId, agentName) {
+  // For now, return placeholder status
+  // TODO: match agentId to actual cron job IDs when they're created
+  return {
+    id: agentId,
+    name: agentName,
+    role: agentId.includes("tech") || agentId.includes("fix") ? "tech" : "qa",
+    status: "idle",
+    currentTicket: null,
+  };
+}
+
 // REST endpoint for snapshot of current agents (fallback if WS fails)
 app.get("/api/agents", async (_req, res) => {
   try {
@@ -310,9 +396,25 @@ app.get("/api/agents", async (_req, res) => {
     for (const file of jsonlFiles) {
       const filePath = join(SESSIONS_DIR, file);
       const fileStat = await stat(filePath);
-      if (now - fileStat.mtime.getTime() > 24 * 60 * 60 * 1000) continue;
+      const ageMs = now - fileStat.mtime.getTime();
+      
+      // Skip old sessions unless they're from enabled cron jobs
+      if (ageMs > 60 * 60 * 1000) {
+        const sessionId = file.replace(".jsonl", "");
+        const matchedJob = jobs.find(j => sessionId.includes("cron:" + j.id));
+        if (!matchedJob || !matchedJob.enabled) continue;
+      }
+      
       const agent = await parseSessionForAPI(filePath, file.replace(".jsonl", ""), jobs);
-      if (agent) agents.push(agent);
+      if (!agent) continue;
+      
+      // Filter out: only show cron jobs OR very recent active sessions
+      const isCronJob = !!agent.cronJob;
+      const isVeryRecent = ageMs < 10 * 60 * 1000 && agent.status !== "completed";
+      
+      if (isCronJob || isVeryRecent) {
+        agents.push(agent);
+      }
     }
 
     agents.sort((a, b) => new Date(b.lastModified).getTime() - new Date(a.lastModified).getTime());

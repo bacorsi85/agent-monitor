@@ -203,11 +203,11 @@ export function AgentCard({ agent, onViewLogs, onStop }: AgentCardProps) {
 
 function StatusBadge({ status }: { status: AgentStatus }) {
   const config = {
-    running: { label: 'Running', color: '#4CAF50' },
-    waiting: { label: 'Waiting', color: '#FFC107' },
-    completed: { label: 'Completed', color: '#2196F3' },
-    failed: { label: 'Failed', color: '#f44336' },
-    idle: { label: 'Idle', color: '#9E9E9E' },
+    running: { label: '🟢 Trabajando', color: '#4CAF50' },    // Verde
+    waiting: { label: '🟡 Idle', color: '#FFC107' },         // Amarillo
+    completed: { label: '🟡 Idle', color: '#FFC107' },       // Amarillo
+    failed: { label: '🔴 Error', color: '#f44336' },         // Rojo
+    idle: { label: '🟡 Idle', color: '#FFC107' },            // Amarillo
   };
 
   const { label, color } = config[status];
@@ -228,11 +228,12 @@ function StatusBadge({ status }: { status: AgentStatus }) {
 
 function getStatusColor(status: AgentStatus): string {
   switch (status) {
-    case 'running': return '#4CAF50';
-    case 'waiting': return '#FFC107';
-    case 'completed': return '#2196F3';
-    case 'failed': return '#f44336';
-    default: return '#9E9E9E';
+    case 'running': return '#4CAF50';  // 🟢 Verde - Trabajando
+    case 'idle': return '#FFC107';     // 🟡 Amarillo - Idle/esperando
+    case 'waiting': return '#FFC107';  // 🟡 Amarillo - Esperando
+    case 'completed': return '#FFC107'; // 🟡 Amarillo - Completado (idle)
+    case 'failed': return '#f44336';   // 🔴 Rojo - Error/not working
+    default: return '#FFC107';         // 🟡 Amarillo por defecto
   }
 }
 

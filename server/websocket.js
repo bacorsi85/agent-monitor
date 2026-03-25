@@ -299,12 +299,25 @@ async function collectAgents() {
     for (const file of jsonlFiles) {
       const filePath = join(SESSIONS_DIR, file);
       const fileStat = await stat(filePath);
+      const ageMs = now - fileStat.mtime.getTime();
       
-      // Skip sessions older than 24h
-      if (now - fileStat.mtime.getTime() > 24 * 60 * 60 * 1000) continue;
+      // Skip old sessions unless they're from enabled cron jobs
+      if (ageMs > 60 * 60 * 1000) {
+        const sessionId = file.replace('.jsonl', '');
+        const matchedJob = jobs.find(j => sessionId.includes('cron:' + j.id));
+        if (!matchedJob || !matchedJob.enabled) continue;
+      }
       
       const agent = await parseSession(filePath, file.replace('.jsonl', ''), jobs);
-      if (agent) agents.push(agent);
+      if (!agent) continue;
+      
+      // Filter out: only show cron jobs OR very recent active sessions
+      const isCronJob = !!agent.cronJob;
+      const isVeryRecent = ageMs < 10 * 60 * 1000 && agent.status !== 'completed';
+      
+      if (isCronJob || isVeryRecent) {
+        agents.push(agent);
+      }
     }
 
     // Sort by last modified (most recent first)
